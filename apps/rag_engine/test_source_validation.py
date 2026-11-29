@@ -90,7 +90,7 @@ class SourceValidationTests(SimpleTestCase):
         sources = next(event['sources'] for event in events if event['type'] == 'sources')
         self.assertEqual([source['url'] for source in sources], ['https://example.cd/passport'])
         self.assertNotIn('_content', sources[0])
-        prompt = self.model.stream.call_args.args[0][0].content
+        prompt = self.model.stream.call_args.args[0][-2].content
         self.assertIn('50 dollars', prompt)
         self.assertNotIn('équipe gagne', prompt)
         self.assertNotIn('UNFILTERED', prompt)
@@ -107,7 +107,7 @@ class SourceValidationTests(SimpleTestCase):
         events = list(service.stream_query_events('Quel est le prix ?', history=[]))
         sources = next(event['sources'] for event in events if event['type'] == 'sources')
         self.assertEqual(sources, [])
-        prompt = self.model.stream.call_args.args[0][0].content
+        prompt = self.model.stream.call_args.args[0][-2].content
         self.assertNotIn('UNFILTERED', prompt)
         self.assertNotIn('50 dollars', prompt)
         self.assertIn('Aucune source pertinente', prompt)

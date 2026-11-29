@@ -34,7 +34,7 @@
         container._chatCopyText = typeof text === 'string' ? text : '';
         if (container._chatCopyButton) container._chatCopyButton.hidden = !container._chatCopyText.trim();
     }
-    function attach(container, text, role) {
+    function attach(container, text, role, mount = container) {
         if (!container) return;
         if (container._chatCopyButton) { setText(container, text); return; }
         container.classList.add('chat-copy-container');
@@ -60,7 +60,7 @@
             button._chatCopyReset = window.setTimeout(() => { status.textContent = 'Copier'; }, 2000);
         });
         container._chatCopyButton = button;
-        container.append(button);
+        mount.append(button);
         setText(container, text);
     }
     window.ChatCopy = {attach, setText};

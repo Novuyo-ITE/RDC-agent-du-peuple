@@ -30,9 +30,11 @@ class GeneralResearchTests(TestCase):
         photo = {'title': 'Récent illustré', 'published_at': (now - timedelta(days=1)).isoformat(), 'image_url': 'https://example.cd/img.jpg', 'url': 'https://example.cd/b'}
         old = {'title': 'Ancien illustré', 'published_at': (now - timedelta(days=60)).isoformat(), 'image_url': 'https://example.cd/old.jpg', 'url': 'https://example.cd/c'}
         self.assertEqual(generation_sources([old, fresh, photo]), [fresh, photo, old])
-        prompt = DRCRagService.__new__(DRCRagService).build_prompt_messages('Actualités', 'Texte source', sources=[fresh, photo])[0].content
-        self.assertIn('PRIORITÉ DE RÉDACTION', prompt)
-        self.assertIn('https://example.cd/b', prompt)
+        messages = DRCRagService.__new__(DRCRagService).build_prompt_messages('Actualités', 'Texte source', sources=[fresh, photo])
+        self.assertIn('faits les plus récents', messages[0].content)
+        self.assertNotIn('Texte source', messages[0].content)
+        self.assertIn('https://example.cd/b', messages[-2].content)
+        self.assertEqual(messages[-1].content, 'Actualités')
 
     @patch('apps.rag_engine.services.TavilyDRCSearchTool.search')
     @patch('apps.rag_engine.official_portals.find_matching_official_portals', return_value=[])
@@ -65,9 +67,8 @@ class GeneralResearchTests(TestCase):
 
     def test_prompt_requests_grounded_analysis_when_question_needs_it(self):
         prompt = DRCRagService.__new__(DRCRagService).build_prompt_messages('Que pensez-vous ?', '')[0].content
-        self.assertIn('offer a reasoned assessment', prompt)
-        self.assertIn('distinguish analysis or', prompt)
-        self.assertIn('Prioritize the newest relevant', prompt)
+        self.assertIn('Distingue les faits de ton analyse', prompt)
+        self.assertIn('explique ton raisonnement', prompt)
 
     @patch('apps.rag_engine.official_service_portal.get_official_snapshot', return_value={
         'available': False, 'facts': {}, 'checked_at': ''})
@@ -96,11 +97,11 @@ class GeneralResearchTests(TestCase):
         service.llm.bind.return_value.invoke.return_value.content = '{"relevant_ids": [0, 1, 2, 3, 4]}'
         service.llm.stream.return_value = iter([SimpleNamespace(content='Première '),
                                                 SimpleNamespace(content='partie.')])
-        events = list(service.stream_query_events('Expliquez le sujet', history=[]))
+        events = list(service.stream_query_events('Recherche sur Internet des sources sur le sujet', history=[]))
         self.assertEqual(search.call_count, 5)
         self.assertEqual(len(next(event['sources'] for event in events if event['type'] == 'sources')), 5)
         self.assertEqual([event['token'] for event in events if event['type'] == 'token'],
                          ['Première ', 'partie.'])
-        prompt = service.llm.stream.call_args.args[0][0].content
+        prompt = service.llm.stream.call_args.args[0][-2].content
         self.assertIn('https://example.org/q1', prompt)
         self.assertIn('https://example.org/q5', prompt)

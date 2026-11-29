@@ -16,11 +16,23 @@ class WebDecisionTests(SimpleTestCase):
     def decide(self, query, **kwargs):
         return web_search_node({'query': query, **kwargs})
 
-    def test_news_regulations_prices_and_ambiguous_facts_search_the_web(self):
+    def test_news_regulations_and_prices_search_the_web(self):
         for question in ('Quelles sont les dernières actualités ?', 'Combien coûte un passeport ?',
-                         'Que dit la loi ?', 'Combien gagnent les soldats ?', 'Explique la photosynthèse.'):
+                         'Que dit la loi ?', 'Combien gagnent les soldats ?'):
             with self.subTest(question=question):
                 self.assertTrue(self.decide(question)['web_search'])
+
+    def test_stable_general_questions_go_direct_and_routine_civic_questions_use_local_sources(self):
+        history = [{'role': 'user', 'content': 'Je veux connaître le prix du passeport.'}]
+        self.assertEqual(self.decide('Comment fonctionne la photosynthèse ?', history=history)['web_reason'],
+                         'general_knowledge')
+        decision = self.decide('Comment demander un passeport en ligne ?')
+        self.assertEqual(decision['web_reason'], 'stored_civic_evidence')
+        self.assertFalse(decision['web_search'])
+        self.assertFalse(decision['context_only'])
+        self.assertEqual(self.decide('Quel est le prix actuel du passeport ?')['web_reason'], 'focused_current_fact')
+        self.assertTrue(self.decide('Sans internet, explique la photosynthèse.')['context_only'])
+        self.assertTrue(self.decide('Rédige une lettre au ministère pour mon dossier.')['context_only'])
 
     def test_conversation_text_transforms_and_arithmetic_do_not_search(self):
         for question in ('Bonjour !', 'Mon prénom est Jean.', 'Comment je m’appelle ?',
@@ -81,18 +93,35 @@ class WebDecisionTests(SimpleTestCase):
 
 
 class OfflineRetrievalTests(TestCase):
-    @patch('apps.rag_engine.models.DocumentChunk.objects.exists', return_value=True)
+    @patch('apps.rag_engine.research_plan.research_queries')
     @patch('apps.rag_engine.services.TavilyDRCSearchTool')
     @patch('apps.rag_engine.official_service_portal.get_official_snapshot')
-    def test_local_retrieval_never_calls_web_search_or_fetches_portals(self, snapshot, tavily, chunks_exist):
+    def test_focused_request_runs_single_search_and_uses_cached_service_information(self, snapshot, tavily, plan):
+        OfficialServiceRegistry.objects.create(service_name='Passeport', service_code='passeport',
+            institution='Ministère', description='', official_portal_url='https://example.org/passport')
+        snapshot.return_value = {'available': False, 'facts': {}, 'checked_at': ''}
+        tavily.return_value.search.return_value = {'status': 'error'}
+        service = DRCRagService.__new__(DRCRagService)
+        question = 'Quel est le prix du passeport ?'
+
+        result = service.retrieve_for_route(question, web_search_node({'query': question}))
+
+        self.assertTrue(result['web_search_performed'])
+        tavily.return_value.search.assert_called_once_with(question, drc_context=True)
+        plan.assert_not_called()
+        self.assertFalse(snapshot.call_args.kwargs['allow_network'])
+
+    @patch('apps.rag_engine.services.get_embedding_model')
+    @patch('apps.rag_engine.services.TavilyDRCSearchTool')
+    @patch('apps.rag_engine.official_service_portal.get_official_snapshot')
+    def test_local_retrieval_never_calls_web_search_or_fetches_portals(self, snapshot, tavily, embedding):
         OfficialServiceRegistry.objects.create(service_name='Passeport', service_code='passeport',
             institution='Ministère', description='', payment_instructions='', official_portal_url='https://example.org/passport')
         snapshot.return_value = {'available': False, 'facts': {}, 'checked_at': ''}
         service = DRCRagService.__new__(DRCRagService)
-        service.generate_query_embedding = Mock()
         result = service.retrieve_context('Prix du passeport', search_web=False)
         tavily.assert_not_called()
-        service.generate_query_embedding.assert_not_called()
+        embedding.assert_not_called()
         self.assertFalse(result['web_search_performed'])
         self.assertFalse(snapshot.call_args.kwargs['allow_network'])
 

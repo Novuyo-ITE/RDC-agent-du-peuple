@@ -49,8 +49,9 @@ def _normalized(text):
 
 
 def web_search_node(state: GraphState) -> Dict[str, Any]:
-    """Choose web research conservatively; preserve explicit user constraints."""
+    """Route direct answers, stored civic evidence, and current-information searches."""
     from .conversation_history import retrieval_question
+    from .news_answers import news_question
 
     query = state.get('query', '').strip()
     text = _normalized(query)
@@ -70,8 +71,12 @@ def web_search_node(state: GraphState) -> Dict[str, Any]:
     explicit_web = re.search(
         r"\b(?:cherche|recherche|verifie|consulte|search|browse|look up)\b.{0,45}\b(?:internet|web|ligne|online|source|site|article|information)|"
         r"\b(?:sur|avec|using|on|from)\s+(?:internet|le web|web|twitter|tweeter|facebook|instagram)\b|"
-        r"\b(?:sur x|en ligne|online sources|web search)\b", text)
-    contextual = _normalized(retrieval_question(query, history))
+        r"\b(?:sur x|online sources|web search)\b", text)
+    refers_back = re.search(
+        r"^(?:et|and)\b|\b(?:ce dossier|cette demarche|ce service|ce document|this procedure|that service)\b",
+        text,
+    )
+    contextual = _normalized(retrieval_question(query, history)) if refers_back else text
     sensitive_pattern = (
         r"\b(?:actualites?|news|habari|sango|latest|recent|recents|recente|recentes|aujourd'hui|"
         r"actuel|actuelle|actuellement|now|today|this week|cette semaine|dernier|derniers|derniere|dernieres|"
@@ -82,6 +87,12 @@ def web_search_node(state: GraphState) -> Dict[str, Any]:
         r"m23|fardc|ebola|epidemie)\b")
     current_or_sensitive = re.search(sensitive_pattern, contextual)
     current_in_query = re.search(sensitive_pattern, text)
+    civic_topic = re.search(
+        r"\b(?:passeport|passport|visa|permis|procedure|documents?|demarches?|formulaire|"
+        r"acte de naissance|etat civil|carte d'identite|mariage|deces|rccm|guce|dgm|dgi|"
+        r"administration|gouvernement|minist(?:ere|res?|eriel)|mairie|commune|"
+        r"ambassade|consulat|cadastre|notaire|nationalite|renouvellement|dossier)\b", contextual,
+    )
     personal_memory = re.search(
         r"\b(?:comment\s+(?:je\s+m'appelle|m'appelle-je)|quel(?:le)?\s+est\s+mon\s+(?:nom|prenom)|"
         r"qu(?:e|')\s*(?:ai-je|est-ce que j'ai)\s+dit|souviens.toi\s+de\s+(?:mon|ma|mes)|"
@@ -93,8 +104,12 @@ def web_search_node(state: GraphState) -> Dict[str, Any]:
         r"notre conversation|la conversation|ce que (?:j'ai|tu as) dit|"
         r"this text|this message|your (?:last )?answer|our conversation)\b", text)
     inline_text_work = bool(re.search(r"\b(?:reformule|reecris|corrige|traduis|translate|rewrite)\b.{0,80}:", text))
+    drafting = re.search(
+        r"^(?:redige|ecris|compose|prepare|write|draft)\b.{0,55}\b(?:lettre|courriel|mail|message|"
+        r"discours|poeme|letter|email|speech|poem)\b", text,
+    )
     simple_math = bool(re.fullmatch(r'[\d\s+*/().,%−×÷-]+\??', text) and re.search(r'\d', text))
-    direct = bool(text_work or inline_text_work or simple_math or (personal_memory and not current_in_query))
+    direct = bool(text_work or inline_text_work or drafting or simple_math or (personal_memory and not current_in_query))
     selected_resource_question = kind in ('article', 'service') and bool(
         re.search(r"\b(?:cet article|l'article|cette actualite|l'actualite|ce texte|cette publication|"
                   r"la publication|cette source|ce document|le document|cet extrait|this article|"
@@ -102,7 +117,8 @@ def web_search_node(state: GraphState) -> Dict[str, Any]:
         or re.fullmatch(r"(?:resumes?|resumer|explique|summarize|explain|que faut.il retenir)[\s?.!]*", text))
 
     if no_web or state.get('internet_allowed') is False:
-        return {'web_search': False, 'context_only': direct, 'web_reason': 'user_disabled'}
+        plain_question = kind == 'main' and not (current_or_sensitive or civic_topic)
+        return {'web_search': False, 'context_only': direct or plain_question, 'web_reason': 'user_disabled'}
     if explicit_web:
         return {'web_search': True, 'context_only': False, 'web_reason': 'current_or_source_dependent'}
     if classify_query_intent(query, state.get('user_language', 'fr')) == 'casual':
@@ -113,10 +129,22 @@ def web_search_node(state: GraphState) -> Dict[str, Any]:
         return {'web_search': False, 'context_only': False, 'web_reason': 'selected_resource'}
     if direct:
         return {'web_search': False, 'context_only': True, 'web_reason': 'conversation_or_text'}
-    if current_or_sensitive:
-        return {'web_search': True, 'context_only': False, 'web_reason': 'current_or_source_dependent'}
-    # For ambiguous or factual requests, preserve research rather than guess.
-    return {'web_search': True, 'context_only': False, 'web_reason': 'factual_or_uncertain'}
+    if kind != 'main':
+        return {'web_search': True, 'context_only': False, 'web_reason': 'contextual_research'}
+    if news_question(query) or re.search(r'\b(?:actualites?|m23|fardc|ebola|epidemie|guerre|securite)\b', contextual):
+        return {'web_search': True, 'context_only': False, 'web_reason': 'developing_news'}
+    if re.search(
+        r"\b(?:actuels?|actuelles?|actuellement|maintenant|nouveaux|nouvelles|dernier(?:e|s|es)?|"
+        r"aujourd'hui|this week|cette semaine|today|now|latest|recents?|recentes?|"
+        r"prix|cout|coute|coutent|frais|tarifs?|salaire|salaires|gagnent|solde|taux|salary|price|cost|rate|"
+        r"lois?|juridique|legale?|reglement|decret|law|impot|taxe?|"
+        r"medicaments?|medicale?|sante|traitement|dosage|symptomes?|health|medicine|"
+        r"horaires?|ouverte?|fermeture|elections?|meteo|weather|cotation)\b", contextual,
+    ) or re.search(r"\b(?:qui est|who is)\b.{0,35}\b(?:president|premier ministre|prime minister|gouverneur)\b", text):
+        return {'web_search': True, 'context_only': False, 'web_reason': 'focused_current_fact'}
+    if civic_topic:
+        return {'web_search': False, 'context_only': False, 'web_reason': 'stored_civic_evidence'}
+    return {'web_search': False, 'context_only': True, 'web_reason': 'general_knowledge'}
 
 
 def classify_query_intent(query: str, user_language: str = "fr") -> str:

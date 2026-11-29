@@ -4,3 +4,42 @@
 .community-comment .chat-copy-button{display:inline-flex;align-items:center;gap:5px;margin-left:10px;color:#647789}.dark .community-comment .chat-copy-button{color:#b3c7d7}
 .chat-copy-container>.chat-copy-button{opacity:0;pointer-events:none;transition:opacity .15s ease}.chat-copy-container:hover>.chat-copy-button,.chat-copy-container:focus-within>.chat-copy-button,.chat-copy-container.is-copy-active>.chat-copy-button{opacity:1;pointer-events:auto}
 @media(prefers-reduced-motion:reduce){.chat-copy-container>.chat-copy-button{transition:none}}
+
+.civia-chat-message-user {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+.civia-message-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+    opacity: 0;
+    pointer-events: none;
+}
+.civia-message-actions:empty { display: none; }
+.civia-chat-message:is(:hover, :focus-within, .is-copy-active) > .civia-message-actions {
+    opacity: 1;
+    pointer-events: auto;
+}
+.civia-message-actions :is(.chat-copy-button, .civia-message-action) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+.civia-message-actions :is(button:hover, button[aria-pressed="true"]) {
+    background: var(--selected);
+    border-color: var(--border);
+    color: var(--link);
+}
+.civia-message-action svg { width: 16px; height: 16px; }

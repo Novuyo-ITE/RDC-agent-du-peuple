@@ -47,8 +47,8 @@
     <script src="{% static 'js/source-briefs.js' %}?v=1"></script>
     <link rel="stylesheet" href="{% static 'css/chat-markdown.css' %}?v=1">
     <link rel="stylesheet" href="{% static 'css/source-briefs.css' %}?v=1">
-    <link rel="stylesheet" href="{% static 'css/chat-copy.css' %}?v=3">
-    <script src="{% static 'js/chat-copy.js' %}?v=3"></script>
+    <link rel="stylesheet" href="{% static 'css/chat-copy.css' %}?v=4">
+    <script src="{% static 'js/chat-copy.js' %}?v=4"></script>
     <link rel="stylesheet" href="{% static 'css/compact-chat.css' %}?v=1">
     <script src="{% static 'js/compact-chat.js' %}?v=1"></script>
     <link rel="stylesheet" href="{% static 'css/chat-delete.css' %}?v=1">
@@ -115,7 +115,7 @@
     {% block extra_head %}{% endblock %}
     <link rel="stylesheet" href="{% static 'css/editorial-colors.css' %}?v=3">
     <link rel="stylesheet" href="{% static 'css/chat-media.css' %}?v=4">
-    <link rel="stylesheet" href="{% static 'css/civia-pages.css' %}">
+    <link rel="stylesheet" href="{% static 'css/civia-pages.css' %}?v=4">
 </head>
 <body class="civia-site civia-workspace h-full flex flex-col antialiased bg-uggov-bgLight dark:bg-uggov-bgDark text-slate-800 dark:text-slate-100 transition-colors duration-200">
     <div hidden>{% csrf_token %}</div>
@@ -128,8 +128,10 @@
             <div class="sidebar-header civia-sidebar-heading">
                 <a class="civia-sidebar-brand" href="{% url 'web_ui:landing' %}" aria-label="CivIA, accueil">
                     {% include 'civia_logo.html' %}
-                    <img class="civia-sidebar-mark" src="{% static 'civia/icone_bulle.svg' %}" width="32" height="32" alt="">
                 </a>
+                <button type="button" onclick="toggleSidebar()" aria-controls="main-sidebar" aria-expanded="false" aria-label="Développer la barre latérale" title="Développer la barre latérale" class="civia-control civia-sidebar-expand">
+                    <img src="{% static 'civia/icone_bulle.svg' %}" width="32" height="32" alt="">
+                </button>
                 <button type="button" onclick="toggleSidebar()" aria-controls="main-sidebar" aria-expanded="true" aria-label="Réduire la barre latérale" class="civia-control civia-sidebar-collapse"><i data-lucide="panel-left-close" aria-hidden="true"></i></button>
                 <button id="mobile-sidebar-close" type="button" onclick="toggleSidebar()" class="civia-control" aria-label="Fermer le menu"><i data-lucide="x" aria-hidden="true"></i></button>
             </div>
@@ -442,10 +444,8 @@
             }
             else {
                 const collapsed = sidebar.classList.toggle('sidebar-collapsed');
-                const toggle = sidebar.querySelector('.civia-sidebar-collapse');
-                toggle.setAttribute('aria-expanded', String(!collapsed));
-                toggle.title = collapsed ? 'Développer la barre latérale' : 'Réduire la barre latérale';
-                toggle.setAttribute('aria-label', toggle.title);
+                const control = collapsed ? '.civia-sidebar-expand' : '.civia-sidebar-collapse';
+                sidebar.querySelector(control).focus();
             }
         }
 

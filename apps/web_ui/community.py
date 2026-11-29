@@ -347,6 +347,7 @@ def model_answer(instruction, context, include_citation=True):
     else:
         model = ChatOllama(base_url=getattr(settings, 'OLLAMA_BASE_URL', 'http://localhost:11434'),
                            model=getattr(settings, 'OLLAMA_MODEL', 'qwen2.5-coder:14b'), temperature=0.2,
+                           reasoning=False,
                            keep_alive=getattr(settings, 'OLLAMA_KEEP_ALIVE', '24h'),
                            num_predict=450, num_ctx=getattr(settings, 'OLLAMA_NUM_CTX', 8192),
                            client_kwargs={'timeout': 75})

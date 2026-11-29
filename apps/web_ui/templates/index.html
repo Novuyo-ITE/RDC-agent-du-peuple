@@ -255,11 +255,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
+            let previousQuestion = '';
             messages.forEach(msg => {
                 if (msg.role === 'user') {
+                    previousQuestion = msg.content;
                     appendUserMessage(msg.content);
                 } else {
-                    appendFinishedAssistantMessage(msg.content, msg.sources);
+                    appendFinishedAssistantMessage(msg.content, msg.sources, previousQuestion);
                 }
             });
 
@@ -296,7 +298,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ==============================================================
     function renderMainAnswer(node, text, sources = []) {
         if (!node) return;
-        if (node.parentElement && window.ChatCopy) ChatCopy.setText(node.parentElement, text);
+        if (window.ChatCopy) ChatCopy.setText(node.closest('.chat-copy-container'), text);
         node.classList.add('chat-main-response');
         let answerText = node.querySelector('.chat-answer-text');
         if (!answerText) {
@@ -354,8 +356,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function submitQuery() {
+        await streamQuestion();
+    }
+
+    async function streamQuestion(retryQuery) {
         const input = document.getElementById('query-input');
-        const query = input.value.trim();
+        const query = retryQuery || input.value.trim();
         if (!query || chatBusy || historyLoading) return;
         chatBusy = true;
         const request = {controller: new AbortController(), stopped: false};
@@ -369,7 +375,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Append User Message: NO BACKGROUND, NO USER ICON!
         appendUserMessage(query);
-        input.value = '';
+        if (!retryQuery) input.value = '';
 
         // Append Assistant Response Container with Typing Cursor
         const responseId = 'msg-' + Date.now();
@@ -384,7 +390,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const controller = request.controller;
         let idleTimer;
-        const resetTimeout = () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => controller.abort(), 90000); };
+        const idleTimeout = ['ln', 'sw'].includes(currentLanguage) ? 360000 : 90000;
+        const resetTimeout = () => {
+            clearTimeout(idleTimer);
+            idleTimer = setTimeout(() => controller.abort(), idleTimeout);
+        };
         resetTimeout();
         try {
             // Stream token by token via Server-Sent Events / EventSource or fetch ReadableStream
@@ -420,6 +430,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         try { event = JSON.parse(jsonStr); } catch { continue; }
                             if (event.type === "error") throw new Error(event.message || 'Réponse indisponible.');
                             if (event.type === "status") {
+                                if (event.message) setChatResponseStatus(event.message);
                                 const label = document.querySelector('#loader-' + responseId + ' span');
                                 if (label) label.textContent = event.message;
                             } else if (event.type === "sources") {
@@ -453,6 +464,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (bubbleContent) {
                 renderMainAnswer(bubbleContent,accumulatedText,sourcesReceived);
+                enableAssistantActions(bubbleContent, query);
                 addAnswerPlayback(bubbleContent);
                 if (sourcesReceived && sourcesReceived.length > 0) {
                     const sourcesHtml = createDistinctSourcesWidget(sourcesReceived, fallbackUsed, accumulatedText);
@@ -493,24 +505,61 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // USER MESSAGE: Render the citizen's question.
+    function attachMessageActions(message, text, role) {
+        if (!window.ChatCopy) return;
+        ChatCopy.attach(message, text, role, message.querySelector('.civia-message-actions'));
+    }
+
+    function enableAssistantActions(response, question) {
+        const actions = response.closest('.civia-chat-message').querySelector('.civia-message-actions');
+        const controls = [
+            ['thumbs-up', 'Réponse utile'],
+            ['thumbs-down', 'Réponse peu utile'],
+            ['rotate-cw', 'Régénérer la réponse'],
+        ];
+        const ratings = [];
+        for (const [icon, label] of controls) {
+            const regenerate = icon === 'rotate-cw';
+            if (regenerate && !question) continue;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'civia-message-action';
+            button.title = label;
+            button.setAttribute('aria-label', label);
+            button.innerHTML = `<i data-lucide="${icon}" aria-hidden="true"></i>`;
+            if (regenerate) {
+                button.addEventListener('click', () => streamQuestion(question));
+            } else {
+                button.setAttribute('aria-pressed', 'false');
+                ratings.push(button);
+                button.addEventListener('click', () => {
+                    const selected = button.getAttribute('aria-pressed') === 'true';
+                    ratings.forEach(rating => rating.setAttribute('aria-pressed', String(rating === button && !selected)));
+                });
+            }
+            actions.append(button);
+        }
+    }
+
     function appendUserMessage(text) {
         const chatContainer = document.getElementById('chat-messages');
         const userHtml = `
-            <div class="chat-content-width mx-auto flex items-start justify-end py-2">
+            <div class="civia-chat-message civia-chat-message-user chat-content-width mx-auto py-2">
                 <div class="chat-user-message text-[15.5px] font-medium text-slate-900 dark:text-white max-w-2xl text-right leading-relaxed select-text">
                     <p class="whitespace-pre-wrap">${escapeHtml(text)}</p>
                 </div>
+                <div class="civia-message-actions"></div>
             </div>
         `;
         chatContainer.insertAdjacentHTML('beforeend', userHtml);
-        if (window.ChatCopy) ChatCopy.attach(chatContainer.lastElementChild?.querySelector('.chat-user-message'), text, 'user');
+        attachMessageActions(chatContainer.lastElementChild, text, 'user');
     }
 
     // ASSISTANT CONTAINER FOR LIVE STREAMING
     function appendAssistantStreamContainer(id) {
         const chatContainer = document.getElementById('chat-messages');
         const assistantHtml = `
-            <div class="chat-content-width mx-auto flex items-start space-x-3.5">
+            <div class="civia-chat-message chat-content-width mx-auto">
                 <div class="civia-assistant-message flex-1 min-w-0 text-[15px] leading-relaxed">
                     <img class="civia-answer-brand" src="{% static 'civia/icone_bulle.svg' %}" width="32" height="32" alt="CivIA">
                     <div id="loader-${id}" class="flex items-center space-x-2 text-slate-400 py-1 mb-2">
@@ -520,15 +569,15 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div id="${id}" class="chat-main-response prose dark:prose-invert max-w-none text-[15px] space-y-2">
                     </div>
                 </div>
+                <div class="civia-message-actions"></div>
             </div>
         `;
         chatContainer.insertAdjacentHTML('beforeend', assistantHtml);
-        const response = chatContainer.lastElementChild?.querySelector('.chat-main-response');
-        if (response && window.ChatCopy) ChatCopy.attach(response.parentElement, '', 'assistant');
+        attachMessageActions(chatContainer.lastElementChild, '', 'assistant');
         refreshIcons();
     }
 
-    function appendFinishedAssistantMessage(content, sources) {
+    function appendFinishedAssistantMessage(content, sources, question = '') {
         const chatContainer = document.getElementById('chat-messages');
         let sourcesHtml = '';
         if (sources && sources.length > 0) {
@@ -536,17 +585,19 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const assistantHtml = `
-            <div class="chat-content-width mx-auto flex items-start space-x-3.5">
+            <div class="civia-chat-message chat-content-width mx-auto">
                 <div class="civia-assistant-message flex-1 min-w-0 text-[15px] leading-relaxed">
                     <img class="civia-answer-brand" src="{% static 'civia/icone_bulle.svg' %}" width="32" height="32" alt="CivIA">
                     <div class="chat-main-response chat-saved-response prose dark:prose-invert max-w-none text-[15px] space-y-2"></div>
                 </div>
+                <div class="civia-message-actions"></div>
             </div>
         `;
         chatContainer.insertAdjacentHTML('beforeend', assistantHtml);
         const response = chatContainer.lastElementChild.querySelector('.chat-saved-response');
-        if (window.ChatCopy) ChatCopy.attach(response.parentElement, '', 'assistant');
+        attachMessageActions(chatContainer.lastElementChild, '', 'assistant');
         renderMainAnswer(response, content, sources || []);
+        enableAssistantActions(response, question);
         addAnswerPlayback(response);
         if (sourcesHtml) response.insertAdjacentHTML('beforeend', sourcesHtml);
         if (window.SourceBrand) SourceBrand.hydrate(chatContainer.lastElementChild);

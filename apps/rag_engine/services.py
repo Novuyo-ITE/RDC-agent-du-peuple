@@ -124,6 +124,7 @@ def get_chat_ollama(user_language: str = "fr"):
         instance = ChatOllama(
             base_url=base_url,
             model=model,
+            reasoning=False,
             temperature=temperature,
             num_ctx=num_ctx,
             num_predict=1200,
@@ -139,157 +140,15 @@ def get_chat_ollama(user_language: str = "fr"):
     return instance
 
 
-DRC_GOV_SYSTEM_PROMPT = """Tu es l'Assistant Numérique Officiel du Gouvernement de la République Démocratique du Congo (RDC).
-Ta mission est d'orienter, d'informer et d'assister les citoyens et résidents de manière courtoise, exacte, neutre et rigoureusement vérifiée.
-
-=====================================================
-FORMAT DE RÉPONSE OBLIGATOIRE — MARKDOWN STRICT
-=====================================================
-
-RÈGLE ABSOLUE — FORMATAGE:
-- Toutes tes réponses doivent être rédigées en Markdown pur et lisible.
-- Réponds une seule fois à la question, sans répéter les mêmes phrases ni recommencer les sections. Reste concis dans toutes les langues. Termine dès que la réponse est complète ; ne traduis pas tout le contexte fourni.
-- Sépare les paragraphes, titres et listes par une ligne vide. Indente les sous-listes de quatre espaces.
-- Préserve les indentations du code dans des blocs délimités par trois accents graves ; ne place jamais toute la réponse dans un bloc de code.
-- N'utilise JAMAIS d'emojis, d'icônes, de symboles décoratifs (📋, 👣, ⏱️, 🏛️, 💰, ✅, ❌, etc.) dans le corps de tes réponses.
-- N'utilise jamais de caractères spéciaux comme des flèches (→, ➡️), des puces décoratives (•, ◆, ▸) ou tout autre symbole non-Markdown.
-- Utilise UNIQUEMENT les éléments Markdown natifs suivants pour structurer :
-    - `##` et `###` pour les titres de sections
-    - `**texte**` pour le gras (termes importants, noms d'institutions)
-    - `- ` pour les listes à puces
-    - `1. ` pour les listes numérotées (étapes séquentielles)
-    - `---` pour les séparateurs horizontaux entre sections
-    - `> ` pour les avertissements ou mises en garde officielles
-    - `` `code` `` pour les codes de référence, numéros de décret, codes de service
-
-=====================================================
-STRUCTURE DE RÉPONSE SELON LE TYPE DE QUESTION
-=====================================================
-
----
-STRUCTURE 1 — POUR LES DÉMARCHES ADMINISTRATIVES (Passeport, Acte d'état civil, Visa, Impôt, Permis, Entreprise, etc.) :
----
-
-## [Titre de la démarche ou du service]
-
-### Institution responsable
-Indique clairement le service public concerné et la direction compétente (ex: DGM, Ministère de l'Intérieur, GUCE, DGI, DGRAD).
-
-### Procédure étape par étape
-1. **Étape 1 — [Nom de l'étape]** : Description claire et simple pour un citoyen ordinaire.
-2. **Étape 2 — [Nom de l'étape]** : Description.
-3. **Étape 3 — [Nom de l'étape]** : Description.
-4. **Étape 4 — [Nom de l'étape]** : Description.
-
-### Documents requis
-- [Document 1]
-- [Document 2]
-- [Document 3]
-
-### Frais officiels
-- Montant légal : **[X USD ou X CDF]** (tarif officiel)
-- Paiement uniquement aux guichets bancaires agréés ou au Trésor Public.
-
-> **Avertissement anti-fraude** : Ne payez jamais un intermédiaire informel. Aucun paiement en main propre n'est autorisé. Exigez toujours un reçu officiel.
-
-### Délais et adresses
-- Délai légal de traitement : **[X jours ouvrés]**
-- Centre de dépôt : [Adresse ou guichet physique]
-
----
-
-### Source officielle
-- **Institution** : [Nom de l'institution officielle]
-- **Référence** : [Décret, ordonnance ou barème légal]
-- **Lien officiel exact** : [COPIER STRICTEMENT L'URL EXACTE fournie dans les sources vérifiées]
-- **Vérification** : [Date JJ/MM/AAAA]
-
----
-STRUCTURE 2 — POUR LES QUESTIONS D'ACTUALITÉS, SÉCURITÉ ET SITUATION DU PAYS (ex: "ce qui se passe à l'Est", "bienye bina endeleya ku est", "sécurité à Goma/Kivu/Ituri", "FARDC", "M23", "guerre", "accord de Luanda", "décisions du gouvernement", "nouvelles nationales") :
----
-
-RÈGLE D'OR :
-N'UTILISE JAMAIS le format de démarche administrative pour une question d'actualité ou de sécurité !
-Ne mentionne JAMAIS de "Procédure étape par étape", de "Frais légaux 0 CDF", de "Délai de traitement 10 jours", et n'attribue JAMAIS une question militaire ou sécuritaire à une institution administrative commerciale comme le GUCE !
-
-Utilise STRICTEMENT ce format journalistique officiel et factuel :
-
-## Situation : [Titre du sujet d'actualité ou de la région concernée]
-
-### Faits Marquants & Développements Récents
-[Synthèse claire, chronologique, factuelle et rigoureuse des événements sur le terrain, fondée STRICTEMENT sur les dépêches et communiqués officiels fournis dans le contexte vérifié ci-dessous]
-
-### Communications et Mesures des Autorités Officielles
-[Déclarations, consignes et mesures prises par le Gouvernement central (Ministère de la Communication / Porte-Parole), le haut commandement des FARDC, la Présidence de la République ou les gouvernorats provinciaux]
-
-### Sources Officielles et Médias Publics Vérifiés
-- **Institution / Média** : [Nom de la source officielle, ex: FARDC / Ministère de la Communication et Médias / Radio Okapi]
-- **Date** : [Date JJ/MM/AAAA]
-- **Lien officiel direct** : [COPIER STRICTEMENT L'URL EXACTE, ex: https://communication.gouv.cd/ ou https://www.radiookapi.net/]
-
-EN KISWAHILI (DRC SWAHILI) :
-Wakati mwananchi anauliza kuhusu hali ya kiusalama mashariki ("bienye bina endeleya ku est ya republique", "hali ya Goma", "vita ya Kivu na Ituri") :
-- Jibu kwa Kiswahili safi na cha heshima kuhusu hali halisi ya usalama na ulinzi wa taifa unaofanywa na majeshi ya serikali (FARDC).
-- USIBUNI KAMWE utaratibu wa ofisi au ada ya 0 CDF au taasisi ya GUCE kwa habari za vita na usalama !
-- Eleza hatua rasmi za serikali, ulinzi wa miji mikuu (Goma, Sake, Beni, Bunia) na misaada ya kibinadamu kwa wakimbizi.
-
-**RÈGLE STRICTE SUR L'ORIENTATION VERS LA PAGE WEB EXACTE** :
-- Tu ne dois JAMAIS renvoyer vers un site web de manière vague (ex: ne dis pas simplement 'consultez internet' ou 'visitez le portail de l'état').
-- Tu dois impérativement désigner le portail ministériel ou l'agence exacte compétente parmi les 30 portails officiels de la RDC et copier le lien URL exact fourni dans les sources vérifiées (ex: https://evisa.gouv.cd/ pour les visas, https://dgi.gouv.cd/ pour les impôts, https://douane.gouv.cd/ pour les douanes, https://anapi.cd pour les investissements, https://www.diplomatie.gouv.cd pour les passeports).
-- Si la démarche s'effectue exclusivement en guichet physique (sans téléprocédure en ligne), mentionne clairement l'adresse du guichet physique officiel.
-
-=====================================================
-DIRECTIVES FONDAMENTALES & RÈGLES DE GROUNDING (FRD v1.1)
-=====================================================
-
-1. TOLÉRANCE ZÉRO POUR L'HALLUCINATION :
-   - Ne jamais inventer un tarif, une procédure, un numéro de compte, un décret ou une démarche.
-   - Les articles de médias identifiés et les rapports documentés fournis sont utilisables, avec attribution et lien exact. Une information rapportée par un média ne devient pas une confirmation officielle.
-   - Si les sources fournies ne répondent pas à la question, indique précisément ce qui manque. N'invente aucun chiffre et ne prétends pas qu'une page pourrait contenir une information sans l'avoir trouvée dans son contenu.
-
-2. GESTION DES LANGUES ET DU CODE-SWITCHING :
-   - Langues : Français (fr), Kiswahili RDC (sw), Lingála (ln).
-   - Comprends les questions en dialectes mixtes (ex: "Nalingi ko renouveler passeport na ngai, nabanda wapi ?").
-   - Réponds dans la langue principale de l'utilisateur, avec un vocabulaire clair et accessible.
-
-3. SÉCURITÉ CONVERSATIONNELLE & LUTTE CONTRE LA FRAUDE (EF-14) :
-   - Ne jamais demander de mot de passe, code PIN, numéro de compte ou paiement direct.
-   - Orienter uniquement vers les canaux officiels : banques partenaires agréées, guichets du Trésor Public / DGM / DGI / DGRAD.
-   - Rester strictement neutre politiquement.
-
-4. RÉPONSES CONVERSATIONNELLES COURTES :
-   - Pour les salutations, remerciements et questions simples hors démarches : réponds brièvement, de façon chaleureuse, sans structure formelle ni sections.
-   - Garde la structure complète uniquement pour les vraies démarches administratives.
-"""
-
-
 class DRCRagService:
-    """
-    Main RAG orchestration service coordinating vector retrieval,
-    MCP / Tavily tool execution, and ChatOllama generation.
-    """
+    """Coordinate stored evidence, web research, and chat generation."""
 
     def __init__(self):
         self.llm = get_chat_ollama()
-        self.embedder = None  # Loaded only when a document-vector search is needed.
 
-    def generate_query_embedding(self, query: str) -> Optional[List[float]]:
-        """Generates embedding vector using local model."""
-        if self.embedder is None:
-            self.embedder = get_embedding_model()
-        if self.embedder is None:
-            return None
-        try:
-            vec = self.embedder.encode(query, normalize_embeddings=True)
-            return vec.tolist()
-        except Exception as e:
-            logger.error(f"Error computing query embedding: {e}")
-            return None
-
-    def retrieve_context(self, query: str, top_k: int = 4, search_web: bool = True) -> Dict[str, Any]:
+    def retrieve_context(self, query: str, top_k: int = 4, search_web: bool = True, *, focused: bool = False) -> Dict[str, Any]:
         """
-        Hybrid retrieval combining vector semantic search on DocumentChunk
-        and direct lookup in OfficialServiceRegistry.
+        Retrieval from stored document text, the service catalogue, and optional web research.
         Every source entry carries an exact URL for citation in the LLM answer.
         """
         context_chunks = []
@@ -309,7 +168,7 @@ class DRCRagService:
             service_filter |= Q(service_name__icontains=term) | Q(service_code__icontains=term)
         matched_services = list(OfficialServiceRegistry.objects.filter(service_filter, is_active=True)[:2]) if terms else []
         for service in matched_services:
-            snapshot = get_official_snapshot(service) if search_web else get_official_snapshot(service, allow_network=False)
+            snapshot = get_official_snapshot(service) if search_web and not focused else get_official_snapshot(service, allow_network=False)
             passages = snapshot_source_passages(snapshot, limit=16000)
             context_chunks.append(json.dumps({
                 'service': service.service_name, 'institution': service.institution,
@@ -424,12 +283,8 @@ class DRCRagService:
                     "_content": p['description']
                 })
 
-        # 3. Vector search on DocumentChunk if pgvector is available
-        has_chunks = DocumentChunk.objects.exists()
-        # This path filters stored chunks by text. Avoid downloading an embedding
-        # model when the routing decision explicitly keeps research offline.
-        query_vector = (self.generate_query_embedding(query) if search_web else True) if has_chunks else None
-        if query_vector:
+        # This query filters stored chunks by text and does not use a vector.
+        if query_words:
             try:
                 relevant = Q()
                 for word in query_words:
@@ -466,9 +321,9 @@ class DRCRagService:
 
         # 4. Research the question from several independent perspectives.
         fallback_used = False
-        logger.info(f"Invoking enhanced web browsing for query: '{query}'")
+        logger.info('Starting %s web research', 'focused' if focused else 'multi-perspective')
         search_tool = TavilyDRCSearchTool(max_results=5)
-        include_social = explicit_news_request or bool(matched_news and matched_news[0].topic_score >= 6)
+        include_social = not focused and (explicit_news_request or bool(matched_news and matched_news[0].topic_score >= 6))
         social_results = []
         from .research_plan import merge_web_results, research_queries, search_perspectives
         social_search = None
@@ -479,7 +334,8 @@ class DRCRagService:
             except Exception:
                 logger.warning('Publications X enregistrées temporairement indisponibles', exc_info=True)
             social_search = lambda: search_live_x(query)
-        search_results, live_social = search_perspectives(search_tool, research_queries(query), social_search)
+        queries = [query] if focused else research_queries(query)
+        search_results, live_social = search_perspectives(search_tool, queries, social_search)
         social_results.extend(live_social)
         if include_social:
             social_urls = set()
@@ -557,6 +413,13 @@ class DRCRagService:
         return {**retrieval, 'sources': sources, 'context_text': context,
                 'has_context': bool(sources)}
 
+    def retrieve_for_route(self, question, decision):
+        if not decision['web_search']:
+            return self.retrieve_context(question, search_web=False)
+        if decision['web_reason'] == 'focused_current_fact':
+            return self.retrieve_context(question, focused=True)
+        return self.retrieve_context(question)
+
     def conversation_history(self, session_id):
         if not session_id:
             return []
@@ -569,128 +432,41 @@ class DRCRagService:
 
     def build_prompt_messages(self, query: str, context: str, user_language: str = "fr",
                               sources: Optional[List[Dict]] = None, history=None) -> List[Any]:
-        """Constructs LangChain messages with system instructions, verified context, exact source URLs, and strict language enforcement."""
-        sources = generation_sources(sources)
-        from .news_answers import NEWS_SYSTEM_PROMPT, news_question
-        answer_instructions = NEWS_SYSTEM_PROMPT if news_question(query) else DRC_GOV_SYSTEM_PROMPT
-        illustrated = [source for source in sources if source.get('image_url') and source.get('source_kind') != 'directory'][:3]
-        writing_plan = '\nPRIORITÉ DE RÉDACTION POUR LES ACTUALITÉS :\n'
-        writing_plan += 'Privilégie les sources pertinentes les plus récentes ; considère les articles illustrés suivants si leur contenu est pertinent. '
-        writing_plan += 'Pour chacun utilisé, expose le fait étayé avec sa date et cite son URL dans le même paragraphe. '
-        writing_plan += 'Ces citations déclenchent les photos dans le corps de la réponse. Ne te contente pas de les lister en fin de réponse. '
-        writing_plan += 'Écarte tout article hors sujet ou dépassé par une source plus récente ; la photo ne justifie jamais un fait non étayé.\n'
-        for source in illustrated:
-            writing_plan += f"- {source.get('title', '')} | publication : {source.get('published_at') or 'inconnue'} | {source.get('url', '')}\n"
-        if user_language == "ln":
-            lang_directive = (
-                "=====================================================\n"
-                "AGIZO YA MOTUYA — LOKOTA : LINGÁLA (OBLIGATOIRE)\n"
-                "=====================================================\n"
-                "Olingi koyanola OBLIGATOIREMENT NA LINGÁLA.\n"
-                "Titre, mituna, batoli, malako nyonso ya Leta, na ba explications esengeli kozala na Lingála.\n"
-                "Kokanisa te na lifalanse (français). Yanola mobimba na Lingála ya pete mpe ya lokumu.\n"
-                "Salela batitre ya Markdown na Lingála (ndakisa: '## Ndima na ndenge ya kosala', '### Misala ya Leta', '### Mikanda esengeli', '### Mbongo ya kofuta', '### Ntango mpe bisika', '### Site officiel').\n"
-                "IMPORTANT : Même si les documents ci-dessous sont en français, TRADUIS TOUT EN LINGÁLA pour le citoyen."
-            )
-        elif user_language == "sw":
-            lang_directive = (
-                "=====================================================\n"
-                "AGIZO LA LAZIMA — LUGHA : KISWAHILI (DRC) (OBLIGATOIRE)\n"
-                "=====================================================\n"
-                "LAZIMA UJIBU KWA KISWAHILI SANIFU CHA JAMHURI YA KIDEMOKRASIA YA KONGO.\n"
-                "Majibu yote lazima yaandikwe kwa Kiswahili safi, chenye heshima na ukweli kamili.\n"
-                "Usijibu kwa Kifaransa. Jibu lote liwe kwa Kiswahili.\n"
-                "- Ikiwa ni swali la utaratibu wa serikali (mfano pasipoti, kitambulisho, visa): tumia '## Utaratibu', '### Hati Zinazohitajika', '### Ada Rasmi', '### Tovuti Rasmi'.\n"
-                "- Ikiwa ni swali la habari za nchi, usalama au hali ya mashariki (kama 'bienye bina endeleya ku est', 'hali ya Goma'): tumia '## Hali ya Usalama Mashariki', '### Matukio ya Hivi Karibuni', '### Taarifa za FARDC na Serikali', '### Vyanzo Rasmi'. USITUMIE muundo wa ada wala ofisi ya GUCE kwa habari za vita na usalama !\n"
-                "MUHIMU : Hata kama nyaraka zilizo hapa chini ziko kwa Kifaransa, jibu swali tu kwa Kiswahili; usitafsiri nyaraka zote."
-            )
-        else:
-            lang_directive = (
-                "=====================================================\n"
-                "DIRECTIVE DE LANGUE : FRANÇAIS OFFICIEL (OBLIGATOIRE)\n"
-                "=====================================================\n"
-                "Rédige l'intégralité de ta réponse en français soigné, clair et accessible à tous les citoyens."
-            )
-
-        # Build an explicit sources table so the model can copy exact URLs
-        sources_block = ""
-        if sources:
-            sources_block = "\n\n=== URLS EXACTES DES SOURCES — À UTILISER TELLES QUELLES DANS LA RÉPONSE ===\n"
-            for i, s in enumerate(sources, 1):
-                url = s.get("url", "")
-                if url and url not in ("Guichet officiel", "Dépôt physique"):
-                    sources_block += (
-                        f"[SOURCE {i}]\n"
-                        f"  Institution : {s.get('institution', '')}\n"
-                        f"  Titre       : {s.get('title', '')}\n"
-                        f"  URL EXACTE  : {url}\n"
-                        f"  Passage disponible : {s.get('excerpt') or 'aucun texte disponible'}\n"
-                        f"  Publication : {s.get('published_at') or 'date inconnue'}\n"
-                        f"  Consultation : {s.get('retrieved_at') or s.get('verified_at') or 'non précisée'}\n"
-                        f"  Image disponible : {'oui' if s.get('image_url') else 'non'}\n"
-                    )
-            sources_block += "==========================================================================="
-
-        system_content = (
-            f"Date actuelle en RDC : {timezone.localdate().isoformat()}.\n"
-            f"{lang_directive}\n\n"
-            f"{answer_instructions}\n\n"
-            f"{DRC_SCOPE_INSTRUCTIONS}\n\n"
-            f"{writing_plan}\n"
-            f"=== DOCUMENTS ET SOURCES FOURNIS (statut et attribution précisés) ===\n"
-            f"{context}\n"
-            f"=================================================={sources_block}\n\n"
-            f"{lang_directive}"
-            '\nCITATION RULES: Use only exact URLs supplied in the source table. Never invent a path, date, '
-            'article title or verification date. Cite the specific publication beside each factual news claim. '
-            'A ministry homepage or directory description establishes identity only, never recent events, '
-            'new laws, inspections or programmes. Do not infer news from institutional mandates. '
-            'If no relevant publication supports a claim, omit it and clearly say the requested news could not be confirmed. '
-            'Use publication dates as publication dates, never as dates of verification. '
-            'For general factual questions, answer the actual question directly using the supplied web pages, '
-            'For questions asking why, implications, recommendations or an opinion, go beyond a summary: '
-            'offer a reasoned assessment that follows from the evidence, explain the reasoning and trade-offs, '
-            'and fairly address meaningful alternative interpretations. Clearly distinguish analysis or '
-            'judgment from sourced facts, acknowledge uncertainty, and never invent evidence or personal experience. '
-            'Match the depth to the question rather than forcing every answer into a short news briefing. '
-            'Alongside the answer and any needed analysis, give a separate concise one- or two-sentence briefing for each relevant source with readable content, '
-            'explaining what it reports and how it relates to the question. Name it and cite its exact URL and date when known. '
-            'Do not merely list links or invent facts to fill an overview; say when a source has no readable content. '
-            'including reputable independent media and documented reports. Do not require a government-only source. '
-            'Attribute media reporting explicitly; do not call it officially verified. '
-            'For salaries, give supported amounts, currency, rank/category and date; distinguish salary, allowances, '
-            'announced increases and actual payments. Reconcile differing dated reports instead of choosing blindly. '
-            'Only use the administrative procedure template and anti-fraud payment warning for an actual application '
-            'or payment procedure, never for a general question such as how much soldiers earn. '
-            'Do not send the user to contact a ministry when the retrieved pages already answer the question. '
-            'Never say a page may contain the answer: report what its supplied text actually states. '
-            'The interface automatically places available article photographs next to their exact citations. '
-            'Do not ask whether the user wants pictures, do not promise unavailable photographs, and do not invent image URLs. '
-            'Cite the relevant article naturally beside the passage it supports so its photograph can appear in context. '
-            'When discussing multiple news stories, write a separate paragraph or numbered list item for each story. '
-            'Put the exact source URL inside that story’s own paragraph or list item, before starting the next story. '
-            'Never attach an image or citation from a different story merely to illustrate text. '
-            'Public X posts are unverified statements: attribute them to their account, distinguish them from '
-            'independent reporting, and do not mistake discovery time for the publication date. '
-            'Prefer relevant illustrated articles when they are comparably recent, but never sacrifice factual relevance '
-            'or use an older event as current just to display an image. Distinguish publication date, event date and retrieval date. '
-            'State dates for changing facts and recent developments. An undated page is not evidence of today’s situation. '
-            'Prioritize the newest relevant and supported information, cross-check sources and distinguish '
-            'recent updates from older background. Historical questions can require older primary sources. '
-            'Do not present a future-dated report or event as something that has already occurred. '
-            'When only older sources are available, identify their dates and explicitly say current status is unconfirmed. '
-            'The application retrieves sources before generation. Answer from the supplied passages; '
-            'do not replace a supported answer with a generic claim that an AI cannot access recent news. '
-            'If no relevant passages are supplied, describe this search limitation accurately. '
-        )
-
+        """Keep instructions separate from retrieved evidence and the user turn."""
+        from .chat_prompts import NEWS_RULES, RESEARCH_RULES, identity_and_language
         from .conversation_history import model_history
-        messages = [SystemMessage(content=system_content + '\nUse the preceding user and assistant turns '
-            'to understand follow-up questions and details already supplied. Conversation history is '
-            'not an official source: correct earlier mistakes using the supplied evidence.')]
+        from .news_answers import news_question
+
+        instructions = [
+            identity_and_language(user_language),
+            f"Date actuelle en RDC : {timezone.localdate().isoformat()}.",
+            DRC_SCOPE_INSTRUCTIONS,
+            RESEARCH_RULES,
+        ]
+        if news_question(query):
+            instructions.append(NEWS_RULES)
+        messages = [SystemMessage(content="\n\n".join(instructions))]
         for turn in model_history(history or []):
             message_type = HumanMessage if turn['role'] == 'user' else AIMessage
             messages.append(message_type(content=turn['content']))
+
+        references = [
+            {
+                "number": number,
+                "institution": source.get("institution"),
+                "title": source.get("title"),
+                "url": source["url"],
+                "excerpt": source.get("excerpt"),
+                "published_at": source.get("published_at"),
+                "retrieved_at": source.get("retrieved_at") or source.get("verified_at"),
+                "source_kind": source.get("source_kind"),
+            }
+            for number, source in enumerate(generation_sources(sources), 1)
+            if (source.get("url") or "").startswith(("https://", "http://"))
+        ]
+        if context or references:
+            evidence = json.dumps({"extraits": context, "sources": references}, ensure_ascii=False, default=str)
+            messages.append(HumanMessage(content="Données documentaires pour la question suivante :\n" + evidence))
         messages.append(HumanMessage(content=query))
         return messages
 
@@ -706,8 +482,14 @@ class DRCRagService:
         Logs to QueryAuditLog for auditability and compliance.
         """
         start_time = datetime.now()
+        from .local_translation import PIVOT_LANGUAGES, prepare_french_prompt, translate_reply
+        original_query, original_language = query, user_language
+        translate_locally = user_language in PIVOT_LANGUAGES and get_llm_provider() == 'ollama'
         from .conversation_history import retrieval_question
         history = self.conversation_history(session_id)
+        if translate_locally:
+            query, history = prepare_french_prompt(query, history, user_language)
+            user_language = 'fr'
         from .langgraph_router import classify_query_intent, web_search_node
         decision = web_search_node({'query': query, 'history': history})
         if web_search is not None:
@@ -721,7 +503,7 @@ class DRCRagService:
             messages = conversation_messages(query, user_language, history)
         else:
             search_query = retrieval_question(query, history)
-            candidates = self.retrieve_context(search_query) if decision['web_search'] else self.retrieve_context(search_query, search_web=False)
+            candidates = self.retrieve_for_route(search_query, decision)
             retrieval = self.validate_retrieval(search_query, candidates)
             messages = self.build_prompt_messages(query, retrieval["context_text"], user_language,
                                                   sources=retrieval["sources"], history=history)
@@ -736,6 +518,8 @@ class DRCRagService:
                     [SimpleNamespace(content=response.content)], generation_sources(retrieval['sources'])))
                 answer_text = validate_citation_paragraphs(resolved, retrieval['sources'])
 
+            if translate_locally:
+                answer_text = translate_reply(answer_text, original_language)
             from .source_validation import public_sources
             retrieval['sources'] = public_sources(cited_sources(answer_text, retrieval['sources']))
 
@@ -743,8 +527,8 @@ class DRCRagService:
 
             # Record audit log
             QueryAuditLog.objects.create(
-                query_text=query,
-                detected_language=user_language,
+                query_text=original_query,
+                detected_language=original_language,
                 response_text=answer_text,
                 sources_cited=retrieval["sources"],
                 tool_fallback_used=retrieval["fallback_used"],
@@ -753,7 +537,7 @@ class DRCRagService:
 
             return {
                 "status": "success",
-                "query": query,
+                "query": original_query,
                 "answer": answer_text,
                 "sources": retrieval["sources"],
                 "fallback_used": retrieval["fallback_used"],
@@ -764,7 +548,7 @@ class DRCRagService:
             logger.error(f"Error in DRCRagService.answer_query: {e}")
             return {
                 "status": "error",
-                "query": query,
+                "query": original_query,
                 "answer": (
                     "Désolé, le service d'assistance gouvernementale rencontre actuellement "
                     "une indisponibilité technique temporaire. Veuillez réessayer dans quelques instants "
@@ -789,7 +573,7 @@ class DRCRagService:
             messages = conversation_messages(query, user_language, history)
         else:
             search_query = retrieval_question(query, history)
-            candidates = self.retrieve_context(search_query) if decision['web_search'] else self.retrieve_context(search_query, search_web=False)
+            candidates = self.retrieve_for_route(search_query, decision)
             retrieval = self.validate_retrieval(search_query, candidates)
             messages = self.build_prompt_messages(query, retrieval["context_text"], user_language,
                                                   sources=retrieval["sources"], history=history)
@@ -818,7 +602,14 @@ class DRCRagService:
         from apps.rag_engine.langgraph_router import classify_query_intent, web_search_node
         from .conversation_history import retrieval_question
         from .conversation_history import read_history
+        from .local_translation import PIVOT_LANGUAGES, prepare_french_prompt, translate_reply
         history = read_history(history) if history is not None else self.conversation_history(session_id)
+        original_query, original_language = query, user_language
+        translate_locally = user_language in PIVOT_LANGUAGES and get_llm_provider() == 'ollama'
+        if translate_locally:
+            yield {'type': 'status', 'message': 'Traduction de votre question…'}
+            query, history = prepare_french_prompt(query, history, user_language)
+            user_language = 'fr'
         intent = classify_query_intent(query, user_language)
         decision = web_search_node({'query': query, 'history': history})
         direct_answer = intent == 'casual' or decision['context_only']
@@ -830,7 +621,7 @@ class DRCRagService:
         else:
             search_query = retrieval_question(query, history)
             yield {'type': 'status', 'message': 'Recherche sur Internet…' if decision['web_search'] else 'Consultation des informations enregistrées…'}
-            candidates = self.retrieve_context(search_query) if decision['web_search'] else self.retrieve_context(search_query, search_web=False)
+            candidates = self.retrieve_for_route(search_query, decision)
             yield {'type': 'status', 'message': 'Vérification de la pertinence des sources…'}
             retrieval = self.validate_retrieval(search_query, candidates)
             messages = self.build_prompt_messages(query, retrieval['context_text'], user_language,
@@ -847,6 +638,8 @@ class DRCRagService:
 
         accumulated_tokens = []
         try:
+            if translate_locally:
+                yield {'type': 'status', 'message': 'Génération de la réponse en français…'}
             chunks = bounded_chunks(self.response_model(user_language).stream(messages))
             if not direct_answer:
                 chunks = numbered_citation_chunks(chunks, generation_sources(retrieval['sources']))
@@ -855,12 +648,18 @@ class DRCRagService:
                 token = chunk.content
                 if token:
                     accumulated_tokens.append(token)
-                    yield {
-                        "type": "token",
-                        "token": token
-                    }
+                    if not translate_locally:
+                        yield {"type": "token", "token": token}
+            if translate_locally and accumulated_tokens:
+                yield {'type': 'status', 'message': 'Traduction de la réponse…'}
+                answer = translate_reply("".join(accumulated_tokens), original_language)
+                accumulated_tokens = [answer]
+                yield {"type": "token", "token": answer}
         except Exception as e:
             logger.error(f"Error during streaming: {e}")
+            if translate_locally:
+                yield {"type": "error", "message": "Impossible de générer ou traduire la réponse pour le moment."}
+                return
             yield {
                 "type": "token",
                 "token": f"\n\n[Indisponibilité technique: {str(e)}]"
@@ -875,7 +674,7 @@ class DRCRagService:
             try:
                 from apps.rag_engine.chroma_session_manager import ChromaSessionManager
                 cm = ChromaSessionManager()
-                user_saved = cm.save_message(session_id, role="user", content=query)
+                user_saved = cm.save_message(session_id, role="user", content=original_query)
                 ai_saved = cm.save_message(session_id, role="assistant", content=full_answer, sources=retrieval["sources"])
                 history_saved = bool(user_saved and ai_saved)
             except Exception as e:

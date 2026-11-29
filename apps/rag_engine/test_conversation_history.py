@@ -30,12 +30,38 @@ class ConversationMemoryTests(SimpleTestCase):
         self.assertEqual(selected[0]['content'], 'Mon prénom est Jean.')
         self.assertEqual(selected[-1]['role'], 'assistant')
 
+    @patch('apps.rag_engine.local_translation.translate')
+    def test_standalone_localized_greetings_keep_their_intent(self, translate):
+        from .local_translation import prepare_french_prompt
+
+        self.assertEqual(prepare_french_prompt('Habari!', [], 'sw'), ('Bonjour !', []))
+        self.assertEqual(prepare_french_prompt('Mbote!', [], 'ln'), ('Bonjour !', []))
+        translate.assert_not_called()
+
     def service(self):
         service = DRCRagService.__new__(DRCRagService)
         service.llm = Mock()
         service.retrieve_context = Mock(return_value={
             'context_text': 'Official evidence', 'sources': [], 'fallback_used': False})
         return service
+
+    @patch('apps.rag_engine.services.get_llm_provider', return_value='ollama')
+    @patch('apps.rag_engine.langgraph_router.classify_query_intent', return_value='casual')
+    @patch('apps.rag_engine.local_translation.translate')
+    def test_local_chat_pivots_through_french_and_preserves_links(self, translate, classify, provider):
+        for language in ('ln', 'sw'):
+            with self.subTest(language=language):
+                translate.reset_mock()
+                translate.side_effect = ['Question en français', 'Réponse traduite']
+                service = self.service()
+                link = '[Source](https://example.org/article)'
+                service.llm.stream.return_value = iter([SimpleNamespace(content=f'Bonjour {link}')])
+                events = list(service.stream_query_events('Question originale', language, history=[]))
+                self.assertEqual(service.llm.stream.call_args.args[0][-1].content, 'Question en français')
+                self.assertEqual([call.args for call in translate.call_args_list],
+                                 [('Question originale', language, 'fr'), ('Bonjour', 'fr', language)])
+                self.assertEqual([event['token'] for event in events if event['type'] == 'token'],
+                                 [f'Réponse traduite {link}'])
 
     @patch('apps.rag_engine.langgraph_router.classify_query_intent', return_value='research_needed')
     @patch('apps.rag_engine.chroma_session_manager.ChromaSessionManager')
@@ -54,7 +80,10 @@ class ConversationMemoryTests(SimpleTestCase):
         self.assertEqual([message.content for message in messages[1:]],
                          ['Mon prénom est Jean.', 'Bonjour Jean.', 'Comment je m’appelle ?'])
         list(service.stream_query_events('Une autre question', session_id='conversation-b'))
-        self.assertEqual(len(service.llm.stream.call_args.args[0]), 2)
+        self.assertEqual(len(model_history(saved['conversation-b'])), 2)
+        messages = service.llm.stream.call_args.args[0]
+        self.assertEqual(messages[-1].content, 'Une autre question')
+        self.assertTrue(all('Jean' not in message.content for message in messages))
         self.assertEqual([turn['role'] for turn in saved['conversation-a']], ['user', 'assistant', 'user', 'assistant'])
 
     @patch('apps.rag_engine.services.QueryAuditLog.objects.create')

@@ -67,10 +67,11 @@ test('Each cited story receives its own image while streaming; unmatched or imag
 });
 
 test('Creating the live answer bubble needs no sources and cannot block the request', () => {
-  const start = template.indexOf('    function appendAssistantStreamContainer(id)');
+  const start = template.indexOf('    function attachMessageActions(');
   const end = template.indexOf('    function appendFinishedAssistantMessage(', start);
   let inserted = '', refreshed = false;
   const context = {
+    window: {},
     document: {getElementById(id) {
       assert.equal(id, 'chat-messages');
       return {insertAdjacentHTML(position, html) {inserted = html;}};
@@ -82,6 +83,7 @@ test('Creating the live answer bubble needs no sources and cannot block the requ
   assert.doesNotThrow(() => context.appendAssistantStreamContainer('answer-test'));
   assert.match(inserted, /id="answer-test"/);
   assert.match(inserted, /id="loader-answer-test"/);
+  assert.match(inserted, /class="civia-message-actions"/);
   assert.ok(refreshed);
 });
 

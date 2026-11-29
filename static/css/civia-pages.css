@@ -28,13 +28,20 @@
 .civia-sidebar-brand { display: inline-flex; align-items: center; }
 .civia-sidebar-brand .civia-logo img { width: 128px; }
 .civia-sidebar-heading svg, .civia-sidebar-actions svg, .civia-sidebar-launcher svg { width: 20px; height: 20px; }
-.civia-sidebar-mark, .civia-sidebar-launcher, #mobile-sidebar-close { display: none; }
+.civia-sidebar-expand, .civia-sidebar-launcher, #mobile-sidebar-close { display: none; }
 .civia-sidebar-heading .civia-control, .civia-sidebar-actions .civia-control { background: var(--background); }
 .civia-sidebar-heading .civia-control:hover, .civia-sidebar-actions .civia-control:hover { background: var(--selected); }
 .civia-sidebar-actions { display: flex; align-items: center; gap: 8px; padding: 12px; }
 .civia-sidebar-actions, .sidebar-history { border-top: 1px solid var(--border); }
 .sidebar-nav a { min-height: var(--touch-min); color: var(--muted); }
 .sidebar-nav a:first-child { background: var(--primary); color: var(--onPrimary); }
+[data-theme="dark"] .sidebar-nav a:first-child {
+    background: var(--brand-institutional);
+    color: var(--brand-accent);
+}
+[data-theme="dark"] .sidebar-nav a:first-child:hover {
+    background: color-mix(in srgb, var(--brand-institutional) 85%, var(--brand-interactive));
+}
 .sidebar-nav a.bg-uggov-activeItem { background: var(--selected); color: var(--link); }
 .sidebar-history .text-slate-400 { color: var(--muted); }
 .sidebar-history {
@@ -48,10 +55,10 @@
 
 @media (min-width: 768px) {
     #main-sidebar.sidebar-collapsed { width: 72px; }
-    .sidebar-collapsed .civia-sidebar-heading { flex-direction: column; padding-inline: 4px; }
-    .sidebar-collapsed :is(.civia-sidebar-brand .civia-logo, .sidebar-nav a > :first-child > span, .sidebar-nav a > :nth-child(2)) { display: none; }
+    .sidebar-collapsed .civia-sidebar-heading { justify-content: center; padding-inline: 4px; }
+    .sidebar-collapsed :is(.civia-sidebar-brand, .civia-sidebar-collapse, .sidebar-nav a > :first-child > span, .sidebar-nav a > :nth-child(2)) { display: none; }
     .sidebar-collapsed .sidebar-history { visibility: hidden; }
-    .sidebar-collapsed .civia-sidebar-mark { display: block; }
+    .sidebar-collapsed .civia-sidebar-expand { display: inline-flex; }
     .sidebar-collapsed :is(.civia-sidebar-actions, .civia-sidebar-actions .civia-header-actions) { flex-direction: column; margin-inline: 0; }
     .sidebar-collapsed .civia-language { padding-inline: 6px; }
     .sidebar-collapsed .sidebar-nav a { justify-content: center; padding-inline: 0; }
